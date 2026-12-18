@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f6fa">
+<title>天枢 · 倒地持续观察</title>
+<link rel="stylesheet" href="style.css">
+<script src="workbench.js" defer></script>
+</head>
+<body class="idle">
+<header>
+  <div class="wrap top">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" class="logo" aria-hidden="true">
+        <rect x="1" y="1" width="38" height="38" rx="11" fill="currentColor"/>
+        <g fill="none" stroke="var(--paper)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">
+          <path d="M9 16v-5a2 2 0 0 1 2-2h5m8 0h5a2 2 0 0 1 2 2v5M9 24v5a2 2 0 0 0 2 2h5m8 0h5a2 2 0 0 0 2-2v-5"/>
+          <path d="M9 20h6l3-6 4 12 3-6h6"/>
+        </g>
+      </svg>
+      <strong>天枢</strong><span>SENTINEL</span><em>研判工作台</em>
+    </div>
+
+    <div class="utilities">
+      <span class="status" id="status">本机连接中</span>
+      <button class="quiet" id="history"><i data-icon="history"></i>复核记录</button>
+      <button class="quiet sq" id="settings" title="分析设置" aria-label="分析设置"><i data-icon="settings"></i></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="heading">
+    <div class="headingText">
+      <h1 id="title">倒地持续观察</h1>
+      <span class="serial">03</span>
+    </div>
+    <div class="tools">
+      <button id="import" disabled><i data-icon="upload"></i>导入图片</button>
+      <input type="file" id="files" multiple hidden accept=".jpg,.jpeg,.png,.webp">
+      <button id="run" class="primary" disabled><i data-icon="player-play"></i>开始分析</button>
+    </div>
+  </section>
+  <div class="notice" id="notice" role="status" hidden></div>
+  <div class="workspace">
+    <section class="card viewer" aria-label="图片查看器" id="viewer">
+      <div id="stage">
+        <img alt="" id="backdrop" hidden>
+        <canvas id="scene" hidden aria-label="当前静态图及检测框"></canvas>
+        <div id="empty">
+          <div class="dropArt"><i data-icon="photo-plus"></i></div>
+          <strong>拖入图片，开始研判</strong>
+          <span>JPG、PNG 或 WebP · 每组最多 120 张</span>
+          <button id="choose" class="primary" disabled><i data-icon="upload"></i>选择本机图片</button>
+        </div>
+        <div class="hud" hidden>
+          <span class="location"><i data-icon="map-pin"></i><b id="site"></b></span>
+          <span class="origin" id="origin"></span>
+          <time id="when"></time>
+          <span id="number"></span>
+        </div>
+      </div>
+      <div class="transport">
+        <button class="quiet sq" id="back" title="上一张 (←)" aria-label="上一张"><i data-icon="chevron-left"></i></button>
+        <button class="play sq" id="play" title="播放序列" aria-label="播放序列"><i data-icon="player-play"></i></button>
+        <button class="quiet sq" id="next" title="下一张 (→)" aria-label="下一张"><i data-icon="chevron-right"></i></button>
+        <span id="elapsed" class="timecode"></span>
+        <input type="range" id="seek" min="0" max="1" value="0" aria-label="跳转图片">
+        <span id="length" class="timecode"></span>
+        <div class="separator"></div>
+        <label class="switch"><input id="show" type="checkbox" checked><span></span>标注</label>
+        <button class="quiet sq" id="save" title="保存截图" aria-label="保存截图"><i data-icon="camera"></i></button>
+        <button class="quiet sq" id="expand" aria-label="放大查看" title="放大查看"><i data-icon="maximize"></i></button>
+      </div>
+    </section>
+    <section class="card sequence">
+      <div class="sectionTitle">
+        <h2><i data-icon="stack-2"></i><span id="seqTitle">图片序列</span></h2>
+        <span id="seqinfo"></span>
+        <span id="progress" role="status"></span>
+        <button class="quiet sq" id="clear" title="清空图组" aria-label="清空图组"><i data-icon="trash"></i></button>
+      </div>
+      <div id="film"></div>
+      <ol id="noFrames" aria-label="分析流程">
+        <li>导入图片</li><li>核对采集信息</li><li>开始分析</li><li>人工复核</li>
+      </ol>
+    </section>
+    <aside>
+      <section class="card result">
+        <div class="sectionTitle">
+          <h2 id="resultHeading"><i data-icon="scan"></i>研判结果</h2>
+          <h2 id="configHeading"><i data-icon="adjustments-horizontal"></i>分析设置</h2>
+          <span id="ms"></span>
+          <button class="quiet sq" id="help" title="查看判定规则与模型信息" aria-label="查看判定规则"><i data-icon="info-circle"></i></button>
+        </div>
+        <div id="setupSummary">
+          <div class="limitInfo"><span>持续提示阈值</span><div><strong id="summaryDwell">10</strong> 秒</div></div>
+          <dl>
+            <div><dt><i data-icon="map-pin"></i>摄像头位置</dt><dd id="summarySite">待填写</dd></div>
+            <div><dt><i data-icon="clock"></i>采样间隔</dt><dd id="summaryStep"></dd></div>
+            <div><dt><i data-icon="stack-2"></i>最少连续图片</dt><dd id="summaryMin"></dd></div>
+          </dl>
+          <button id="configure"><i data-icon="settings"></i>调整参数</button>
+        </div>
+        <div class="resultMain">
+          <div class="scoreRow">
+            <div class="ring">
+              <svg viewBox="0 0 116 116" aria-hidden="true">
+                <circle cx="58" cy="58" r="51" pathLength="100"/>
+                <circle id="gauge" cx="58" cy="58" r="51" pathLength="100" stroke-dasharray="0 100"/>
+              </svg>
+              <div><strong id="score">—</strong><span id="scoreLabel">倒地分</span></div>
+            </div>
+            <div class="verdict">
+              <strong id="verdict">等待分析</strong>
+              <span id="basis"></span><span id="pose"></span>
+            </div>
+          </div>
+          <div id="people" hidden></div>
+          <div class="durationLine">
+            <span>持续时间</span><b id="duration">—</b><span id="target"></span>
+          </div>
+          <div class="meter"><span id="meterFill"></span></div>
+          <div class="facts">
+            <div><i data-icon="users"></i>检出人数<b id="count">—</b></div>
+            <div><i data-icon="user-scan"></i>观察人数<b id="observed">—</b></div>
+          </div>
+          <div class="reviewTools">
+            <button id="review" class="primary" disabled><i data-icon="clipboard-check"></i>人工复核</button>
+            <button id="csv" disabled><i data-icon="file-export"></i>导出 CSV</button>
+          </div>
+        </div>
+      </section>
+      <section class="card guideCard">
+        <div class="sectionTitle"><h2><i data-icon="shield-check"></i>图片要求</h2></div>
+        <ul>
+          <li>同一机位、同一尺寸，按采集顺序为文件编号，间隔不超过 5 秒。</li>
+          <li>单张图片只评估姿态，无法判断倒地持续时间。</li>
+          <li>仅限授权公开图片、AI 合成图或经本人同意的自摄图，禁止使用真实监控图片。</li>
+        </ul>
+      </section>
+      <section class="card trend">
+        <div class="sectionTitle">
+          <h2><i data-icon="chart-line"></i>持续时间趋势</h2>
+          <button class="quiet" id="threshold" title="调整持续阈值"><i data-icon="adjustments-horizontal"></i><span id="thresholdText"></span></button>
+        </div>
+        <div id="chart" aria-label="各帧最长持续时间，点击定位图片"></div>
+        <div class="trendFoot">
+          <span id="spanInfo"></span>
+          <button class="quiet" id="jump" disabled>定位待核帧<i data-icon="arrow-right"></i></button>
+        </div>
+      </section>
+    </aside>
+  </div>
+  <footer>
+    <span><i data-icon="cpu"></i><span id="engine">D-FINE Nano + RTMPose-t</span></span>
+    <span>仅分析静态图 · 结果供人工复核，不判断健康状况</span>
+  </footer>
+</main>
+<dialog id="config" aria-labelledby="configTitle">
+  <form id="setup">
+    <div class="sectionTitle"><h2 id="configTitle"><i data-icon="adjustments-horizontal"></i>分析设置</h2><button type="button" class="quiet sq" data-close aria-label="关闭"><i data-icon="x"></i></button></div>
+    <div class="formGrid">
+      <label>摄像头位置<input type="text" id="camera" placeholder="例如：东门入口 01" maxlength="48" required autocomplete="off"></label>
+      <label>首张采集时间<input type="datetime-local" id="stamp" min="1900-01-01T00:00" max="9998-12-31T23:59:59" step="1" required></label>
+      <label>采样间隔（秒）<input type="number" min=".1" max="5" step=".1" id="interval" required></label>
+      <label>持续判定（秒）<input type="number" min=".5" max="3600" step=".5" id="dwell" required></label>
+    </div>
+    <div id="sourceFields">
+      <label>图片来源<select id="material">
+        <option value="">请选择来源（禁止使用真实监控）</option>
+        <option value="ai">AI 生成合成</option>
+        <option value="own">经本人同意的自摄图片</option>
+        <option value="public">授权公开数据集</option>
+      </select></label>
+      <label id="licenseField" hidden>数据集名称与许可证<input type="text" id="dataset" maxlength="72" placeholder="名称 · 许可证" autocomplete="off"></label>
+    </div>
+    <p id="groupInfo"></p>
+    <p>请按实际采集信息核对时间和间隔。仅填写位置，不填个人信息。修改设置会重置当前分析结果。</p>
+    <div class="dialogTools"><button type="button" class="quiet" id="restore"><i data-icon="refresh"></i>重置间隔与阈值</button><button type="button" data-close>取消</button><button class="primary" type="submit">确认设置</button></div>
+  </form>
+</dialog>
+<dialog id="modal" aria-labelledby="dialogTitle"><div class="sectionTitle"><h2 id="dialogTitle"></h2><button class="quiet sq" data-close aria-label="关闭"><i data-icon="x"></i></button></div><div id="content"></div></dialog>
+<div id="toast" hidden role="status"></div>
+</body>
+</html>

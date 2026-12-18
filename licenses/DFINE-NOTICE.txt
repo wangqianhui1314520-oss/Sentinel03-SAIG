@@ -1,0 +1,20 @@
+Simuletic Fall Detector · D-FINE Nano (ONNX)
+© Simuletic, 2026
+
+作者及模型卡：https://huggingface.co/Simuletic/fall-detector
+项目说明：https://github.com/Simuletic/fall-detector
+原始权重：https://huggingface.co/Simuletic/fall-detector/resolve/64fefca62d9094845417240f9bae8b764498abef/nano/model.onnx
+本地文件：models/dfine_fall_nano.onnx（仅改文件名；权重未修改、未再训练）
+大小：15,351,838 字节
+SHA-256：6c36f557c7351148218d7dc7e91aa6fd522ef66d94d20089d55a9e1bfdb45e49
+
+权重许可：Creative Commons Attribution-NonCommercial 4.0 International
+（署名—非商业性使用 4.0 国际，CC BY-NC 4.0）
+许可说明：https://creativecommons.org/licenses/by-nc/4.0/
+许可正文：https://creativecommons.org/licenses/by-nc/4.0/legalcode
+按作者说明，仅用于非商业研究和评测；商业使用请另向作者取得许可。
+再分发时请保留署名、来源、许可链接和变更说明。上游代码的 Apache-2.0 许可不适用于该权重。
+
+本项目使用单图检测结果，自行实现姿态辅助和持续时间判断。专项训练采用合成图；
+上游真实样本评测仅涉及小规模室内摆拍。模型识别人已在地面的状态，而非跌倒动作或病因。
+模型按原样提供，不作准确性保证。结果仅供人工复核。

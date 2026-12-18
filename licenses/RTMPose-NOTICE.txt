@@ -1,0 +1,12 @@
+RTMPose-t (SimCC / body7 / 256 x 192) — 文件 models/rtmpose_t.onnx
+来源：OpenMMLab MMPose；原样提取官方 SDK 的 end2end.onnx，仅改文件名，未再训练。
+项目及许可证：https://github.com/open-mmlab/mmpose
+本地全文：MMPose-LICENSE.txt（Apache License 2.0）
+官方导出：https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-t_simcc-body7_pt-body7_420e-256x192-026a1439_20230504.zip
+同名模型许可标注：https://huggingface.co/Tau-J/RTMPose/blob/main/rtmposev1/onnx_sdk/rtmpose-t_simcc-body7_pt-body7_420e-256x192-026a1439_20230504.zip （apache-2.0）
+归档 SHA256：937003a70832d9cc34ea16927f504792f3133e92dda1b9c626236bbbe9e805cb
+ONNX SHA256：a6c2f6a3896a4d51131d14d7a80a3d08b50f559af5a58a45d5b098aef510a70f
+模型用途：从专项检测和 YOLOX-S 补充的人体框中解算肩、肘、腕、胯、膝、踝。SimCC 输出前 5 个头脸通道在解码前丢弃。没有人脸比对、外观向量、身份匹配或跨机位追踪。
+参考：Jiang 等，RTMPose: Real-Time Multi-Person Pose Estimation based on MMPose, 2023，https://arxiv.org/abs/2303.07399
+上游训练素材不随包分发；以上仅为该模型来源，并不授予对原始训练数据的权限。前置检测器、运行库各遵守自身许可。
+图组来源：本项目通过 OpenAI 图像生成工具新生成的虚构成年人静态连续情境示意图，按格导出 JPEG；未取用监控、视频、公共图库或上游模型包内的参考照片。采样时间为测试设定，非实际拍摄记录。
