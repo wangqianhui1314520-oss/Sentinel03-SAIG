@@ -8,18 +8,29 @@ ENGINE = "D-FINE Nano + RTMPose-t"
 
 
 def _classify(points, width, height):
-    shoulder, hip, knee, ankle = (middle(points, i) for i in (0, 6, 8, 10))
+    # 0.15 而非默认 0.28：倒地/俯卧时部分关键点响应偏低，放宽单点门槛后
+    # 仍会经过角度、跨度与折叠校验，不直接当作结论。
+    shoulder, hip, knee, ankle = (middle(points, i, 0.15) for i in (0, 6, 8, 10))
+    # 平卧/俯卧的人体框通常明显“宽大于高”。当姿态关键点因遮挡或非常规体态
+    # 解不出时，宽幅框本身可作为补充证据；但只要能解出躯干角度且明显直立
+    # （>38°，如蹲着系鞋带），仍以姿态为准。
+    wide = width >= height * 1.25 and max(width, height) >= 40
     if shoulder is None or hip is None or max(width, height) < 40:
+        if wide:
+            return True, "疑似倒地体态（宽幅）", None
         return False, "姿态证据不足", None
     dx, dy = hip - shoulder
     # 坐、蹲时躯干常直立；弯腰系鞋带则往往是下肢折叠，不能只看外框。
     angle = round(math.degrees(math.atan2(abs(dy), abs(dx))), 1)
     if math.hypot(dx, dy) < max(width, height) * .105:
+        # 躯干投影过短常见于蹲/坐折叠，不能仅凭外框宽幅认定为倒地。
         return False, "躯干投影过短", None
     folded = knee is not None and knee[1] + height * .065 < hip[1]
     if angle > 38 or width < height * 1.08:
         return False, "屈膝或坐蹲" if folded else "未见平卧体态", angle
     if ankle is None and knee is None:
+        if wide:
+            return True, "疑似倒地体态（宽幅）", angle
         return False, "下肢证据不足", angle
     end = ankle if ankle is not None else knee
     coherent = (end[0] - hip[0]) * dx > 0
@@ -37,6 +48,10 @@ def _evidence(score, pose_support):
         return "model"
     if score is not None and score >= fall_detector.ASSIST_MIN and pose_support:
         return "assisted"
+    # 专项模型分数不足但姿态判定明确支持（水平躯干或宽幅卧姿）时，仍进入观察，
+    # 只用于持续计时与人工复核，不单独下结论。
+    if pose_support:
+        return "pose"
     return "none"
 
 
