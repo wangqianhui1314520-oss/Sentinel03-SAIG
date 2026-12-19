@@ -63,7 +63,7 @@ function sourceForm(){
 $('material').onchange=sourceForm;
 $('dataset').oninput=()=>$('dataset').setCustomValidity('');
 const pct = v => Number.isFinite(v)?(100*v).toFixed(1)+'%':'—';
-const basis = b => b.evidence==='model'?'专项模型命中':b.evidence==='assisted'?'姿态辅助命中':b.fallScore==null?'仅检出人体':'未达到观察条件';
+const basis = b => b.evidence==='model'?'专项模型命中':b.evidence==='assisted'?'姿态辅助命中':b.evidence==='pose'?'姿态证据命中':b.fallScore==null?'仅检出人体':'未达到观察条件';
 const timecode = sec => pad(Math.floor(sec/60))+':'+pad(Math.floor(sec%60))+(sec%1?'.'+Math.round(sec%1*10):'');
 const shortSec = i => num(i*params.interval);
 function hint(){
@@ -185,7 +185,12 @@ function autoplay(){
 function pick(i,manual=false){
   if(manual)pause();
   at=Math.max(0,Math.min(i,frames.length-1));
-  selection=0;render();
+  // 多人物框时默认展示持续最久的候选（待核帧即提示框），其余框可手动点选
+  const bs=frames[at]?.r?.boxes||[];
+  let best=0,bestD=-1;
+  bs.forEach((b,k)=>{if(b.candidate&&b.duration>bestD){bestD=b.duration;best=k;}});
+  selection=best;
+  render();
 }
 click('play',autoplay);
 click('back',()=>pick(at-1,true));click('next',()=>pick(at+1,true));
@@ -429,6 +434,7 @@ click('history',async()=>{
 });
 click('help',()=>modal('判定规则与模型',
   '<b>单张图判断姿态，连续图确认时长</b><p>每个人体框单独评分。倒地分达到 50% 时进入观察；30% 至不足 50% 时，还需辅助姿态符合平卧条件。仅检出人体时，倒地分显示为「—」。</p>'+
+  '<p>整图未形成候选时，会对 2×2 重叠切片再做一次专项检测；切片候选必须同时得到姿态支持（含斜向平卧的躯干方向校验）才进入观察，用于找回画面中占比较小或被施救者遮挡的倒地者，坐、蹲、系鞋带、下蹲拍照不采纳。</p>'+
   '<p>相邻候选框重叠度达到 0.34，且间隔不超过 5 秒，才能延续计时。图中有多人时，显示各帧最长的持续时间。等待人工复核的帧数不等于独立事件数。</p>'+
   '<b>D-FINE Nano · RTMPose-t · YOLOX-S</b><p>'+esc(info.tips)+'</p><p>专项模型 © Simuletic · CC BY-NC 4.0，仅供非商业研究与评测。图标：Tabler Icons · MIT。</p>'));
 function download(name,blob){

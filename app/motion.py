@@ -20,27 +20,56 @@ def _classify(points, width, height):
             return True, "疑似倒地体态（宽幅）", None
         return False, "姿态证据不足", None
     dx, dy = hip - shoulder
-    # 坐、蹲时躯干常直立；弯腰系鞋带则往往是下肢折叠，不能只看外框。
-    angle = round(math.degrees(math.atan2(abs(dy), abs(dx))), 1)
-    if math.hypot(dx, dy) < max(width, height) * .105:
+    length = math.hypot(dx, dy)
+    if length < max(width, height) * .105:
         # 躯干投影过短常见于蹲/坐折叠，不能仅凭外框宽幅认定为倒地。
         return False, "躯干投影过短", None
+    # 坐、蹲时躯干常直立；弯腰系鞋带则往往是下肢折叠，不能只看外框。
+    angle = round(math.degrees(math.atan2(abs(dy), abs(dx))), 1)
     folded = knee is not None and knee[1] + height * .065 < hip[1]
-    if angle > 38 or width < height * 1.08:
-        return False, "屈膝或坐蹲" if folded else "未见平卧体态", angle
-    if ankle is None and knee is None:
-        if wide:
-            return True, "疑似倒地体态（宽幅）", angle
-        return False, "下肢证据不足", angle
-    end = ankle if ankle is not None else knee
-    coherent = (end[0] - hip[0]) * dx > 0
-    span = abs(end[0] - shoulder[0]) / width
-    # 肩到腿有足够跨度，且髋以下没有大幅垂向支撑。
-    if not coherent or span < (.46 if ankle is not None else .34):
-        return False, "身体折叠或下肢回收", angle
-    if abs(end[1] - hip[1]) > width * .33 or (folded and width < 1.7 * height):
-        return False, "屈膝或坐蹲", angle
-    return True, "疑似倒地体态", angle
+    reason = "屈膝或坐蹲" if folded else "未见平卧体态"
+
+    if angle <= 38 and width >= height * 1.08:
+        # 横向躯干 + 宽幅外框：平卧/侧卧的常规校验。
+        if ankle is None and knee is None:
+            if wide:
+                return True, "疑似倒地体态（宽幅）", angle
+            return False, "下肢证据不足", angle
+        end = ankle if ankle is not None else knee
+        coherent = (end[0] - hip[0]) * dx > 0
+        span = abs(end[0] - shoulder[0]) / width
+        # 肩到腿有足够跨度，且髋以下没有大幅垂向支撑。
+        if not coherent or span < (.46 if ankle is not None else .34):
+            reason = "身体折叠或下肢回收"
+        elif abs(end[1] - hip[1]) > width * .33 or (folded and width < 1.7 * height):
+            reason = "屈膝或坐蹲"
+        else:
+            return True, "疑似倒地体态", angle
+
+    if angle <= 52:
+        # 斜向平卧（倒地者与施救者同框、外框偏竖，或躯干略斜）：
+        # 以躯干方向为轴做旋转不变的“下肢沿躯干延伸”校验。
+        # 坐、蹲、系鞋带、下蹲拍照的躯干接近竖直（多 >55°）或膝部回折。
+        ux, uy = dx / length, dy / length
+        if knee is not None:
+            kx, ky = knee[0] - hip[0], knee[1] - hip[1]
+            if (kx * ux + ky * uy) / length < .15:
+                return False, "屈膝或坐蹲", angle
+        if ankle is None and knee is None:
+            if wide:
+                return True, "疑似倒地体态（宽幅）", angle
+            return False, "下肢证据不足", angle
+        end = ankle if ankle is not None else knee
+        rx, ry = end[0] - hip[0], end[1] - hip[1]
+        along = (rx * ux + ry * uy) / length
+        perp = abs(rx * uy - ry * ux)
+        span = abs(end[0] - shoulder[0]) / width
+        need = .46 if ankle is not None else .34
+        if along >= .55 and span >= need and perp <= width * .22 and perp <= length * .45:
+            return True, "疑似倒地体态（斜向）", angle
+        reason = "身体折叠或下肢回收"
+
+    return False, reason, angle
 
 
 def _evidence(score, pose_support):
@@ -55,24 +84,54 @@ def _evidence(score, pose_support):
     return "none"
 
 
+def _row(box, prob, score, points, w, h):
+    support, pose_label, angle = False, "姿态证据不足", None
+    if points is not None:
+        support, pose_label, angle = _classify(points, (box[2]-box[0])*w, (box[3]-box[1])*h)
+    source = _evidence(score, support)
+    label = "无专项框" if score is None else "未达观察条件"
+    return {"box": box, "score": round(prob, 4), "fallScore": score,
+            "label": label, "poseLabel": pose_label, "torsoDegrees": angle,
+            "evidence": source, "candidate": source != "none",
+            "hot": False, "duration": 0.0}
+
+
 def _inspect(bgr, people):
     h, w = bgr.shape[:2]
     detections, limited = fall_detector.combine(fall_detector.detect(bgr), people)
     # 姿态解码会按分数重排并跳过小框；用原框坐标对齐，不能按返回下标拼接。
     inputs = [box + [prob] for box, prob, _ in detections]
     poses_by_box = {tuple(b): points for b, _, points in poses(bgr, inputs)}
-    boxes = []
-    for box, prob, score in detections:
-        points = poses_by_box.get(tuple(box))
-        support, pose_label, angle = False, "姿态证据不足", None
-        if points is not None:
-            support, pose_label, angle = _classify(points, (box[2]-box[0])*w, (box[3]-box[1])*h)
-        source = _evidence(score, support)
-        label = "无专项框" if score is None else "未达观察条件"
-        boxes.append({"box": box, "score": round(prob, 4), "fallScore": score,
-                      "label": label, "poseLabel": pose_label, "torsoDegrees": angle,
-                      "evidence": source, "candidate": source != "none",
-                      "hot": False, "duration": 0.0})
+    boxes = [_row(box, prob, score, poses_by_box.get(tuple(box)), w, h)
+             for box, prob, score in detections]
+
+    # 整图没有形成候选时，再做一次 2×2 重叠切片补充检测：真实场景中倒地者
+    # 可能只占画面一小块，或被施救者遮挡，整图缩到 640 会漏掉。切片框必须
+    # 同时得到姿态支持才采纳，避免把坐、蹲、系鞋带等局部放大误当倒地。
+    if not any(b["candidate"] for b in boxes):
+        kept_boxes = [b["box"] for b in boxes]
+        extra = []
+        for box, prob, score in fall_detector.detect_tiles(bgr):
+            if any(iou(box, k) >= .5 for k in kept_boxes + [e[0] for e in extra]):
+                continue
+            extra.append((box, prob, score))
+        if extra and len(boxes) < fall_detector.MAX_PEOPLE:
+            room = fall_detector.MAX_PEOPLE - len(boxes)
+            extra = extra[:room]
+            extra_poses = {tuple(b): points for b, _, points in
+                           poses(bgr, [list(box) + [prob] for box, prob, _ in extra])}
+            for box, prob, score in extra:
+                points = extra_poses.get(tuple(box))
+                if points is None:
+                    continue
+                support, pose_label, angle = _classify(points, (box[2]-box[0])*w, (box[3]-box[1])*h)
+                # 切片候选必须给出姿态支持；没有肩/髋关键点、只凭“宽幅框”
+                # 的结论不采纳（切片边界容易把坐姿下半身框成宽幅）。
+                if not support or (pose_label == "疑似倒地体态（宽幅）" and angle is None):
+                    continue
+                row = _row(box, prob, score, points, w, h)
+                if row["evidence"] != "none":
+                    boxes.append(row)
     return boxes, limited
 
 

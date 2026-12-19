@@ -15,6 +15,7 @@ SHA256 = "6c36f557c7351148218d7dc7e91aa6fd522ef66d94d20089d55a9e1bfdb45e49"
 ASSIST_MIN = 0.30
 DIRECT_MIN = 0.50
 MAX_PEOPLE = 10
+TILE_MIN = 0.30      # 切片补充检测的倒地分门槛
 _lock = threading.Lock()
 _session = None
 
@@ -39,7 +40,7 @@ def model():
         return _session
 
 
-def detect(bgr):
+def _infer(bgr, floor=ASSIST_MIN):
     # 本权重使用 RGB 0..1、直接缩放而非 YOLOX 的等比填充。
     image = cv2.resize(bgr, (640, 640), interpolation=cv2.INTER_LINEAR)
     x = np.ascontiguousarray(image[:, :, ::-1].transpose(2, 0, 1)[None], dtype=np.float32)
@@ -49,7 +50,7 @@ def detect(bgr):
         raise ValueError("专项模型输出异常，本张未完成分析。")
     # 每个查询独立 sigmoid：0=person，1=fallen_person。仅保留同一查询的框与分类。
     scores = 1 / (1 + np.exp(-np.clip(logits[0], -70, 70)))
-    chosen = scores.max(axis=1) >= ASSIST_MIN
+    chosen = scores.max(axis=1) >= floor
     result = []
     for (upright, fallen), (cx, cy, w, h) in zip(scores[chosen], boxes[0][chosen]):
         box = np.clip([cx-w/2, cy-h/2, cx+w/2, cy+h/2], 0, 1).tolist()
@@ -57,6 +58,44 @@ def detect(bgr):
             continue
         result.append((box, float(max(upright, fallen)), float(fallen)))
     return result
+
+
+def detect(bgr):
+    return _infer(bgr, ASSIST_MIN)
+
+
+def _tiles(h, w):
+    """2×2 重叠切片：向内侧各扩展 10% 边长，相邻切片重叠 20%。"""
+    xs = [(0, min(w, int(w * .6))), (max(0, int(w * .4)), w)]
+    ys = [(0, min(h, int(h * .6))), (max(0, int(h * .4)), h)]
+    return [(x1, y1, x2, y2) for (y1, y2) in ys for (x1, x2) in xs]
+
+
+def detect_tiles(bgr):
+    """整图没有形成候选时的补充检测：2×2 切片再跑专项模型。
+
+    真实场景里倒地者常只占画面一小块，或被施救者遮住；整图直接缩放到
+    640 会漏检。切片把局部放大后再检，只回传倒地分达到 TILE_MIN 的框
+    （整图 0..1 坐标）。切片框是否采纳仍由上层姿态复核决定。
+    """
+    h, w = bgr.shape[:2]
+    if min(h, w) < 96:
+        return []
+    out = []
+    for x1, y1, x2, y2 in _tiles(h, w):
+        tile = bgr[y1:y2, x1:x2]
+        for box, confidence, fallen in _infer(tile, ASSIST_MIN):
+            if fallen < TILE_MIN:
+                continue
+            out.append(([(box[0] * (x2 - x1) + x1) / w, (box[1] * (y2 - y1) + y1) / h,
+                         (box[2] * (x2 - x1) + x1) / w, (box[3] * (y2 - y1) + y1) / h],
+                        confidence, fallen))
+    # 同一人落在重叠区时会被两个切片各检一次，按倒地分保留重叠度低的一个。
+    kept = []
+    for row in sorted(out, key=lambda r: (r[2], r[1]), reverse=True):
+        if not any(iou(row[0], other[0]) >= .5 for other in kept):
+            kept.append(row)
+    return kept
 
 
 def combine(detections, people):
