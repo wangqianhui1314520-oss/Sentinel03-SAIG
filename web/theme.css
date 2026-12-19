@@ -1,0 +1,40 @@
+/* 03 天枢·倒地持续观察 · 深浅双主题：浅色为默认，html[data-theme="dark"] 时切换为深色。 */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --accent: #7f96ff;
+  --hover: #9aabff;
+  --ink: #e7edf8;
+  --muted: #98a8c2;
+  --soft: #75859e;
+  --line: #27344a;
+  --tint: #1d2a4d;
+  --paper: #101a2b;
+  --bg: #0a1220;
+  --well: #0f1a2c;
+  --on: #08101f;
+  --alert: #ff7a4d;
+  --wash: #3a2218;
+  --watch: #f0b24a;
+  --ok: #3fd0bc;
+  --shadow: 0 3px 7px #00000033, 0 1px 3px #00000040;
+  background: #0a1220;
+}
+html[data-theme="dark"] body { background: var(--bg); color: var(--ink); }
+html[data-theme="dark"] header { background: var(--paper); border-bottom-color: var(--line); }
+html[data-theme="dark"] button { background: var(--paper); border-color: var(--line); }
+html[data-theme="dark"] button:not(:disabled):hover { background: var(--tint); }
+html[data-theme="dark"] button.primary { background: var(--accent); color: var(--on); }
+html[data-theme="dark"] button.primary:not(:disabled):hover { background: var(--hover); color: var(--on); }
+html[data-theme="dark"] button.quiet { background: none; }
+html[data-theme="dark"] button.quiet:not(:disabled):hover { background: var(--tint); }
+html[data-theme="dark"] .notice { background: var(--paper); }
+html[data-theme="dark"] .serial { background: var(--tint); color: var(--accent); }
+html[data-theme="dark"] #theme { color: #b9cbff; }
+html[data-theme="dark"] dialog { background: var(--paper); color: var(--ink); }
+html[data-theme="dark"] dialog::backdrop { background: #02060ecc; }
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { background: var(--well); border-color: var(--line); color: var(--ink); }
+html[data-theme="dark"] .thumb .index,
+html[data-theme="dark"] .thumb .flag { color: #fff; }
+html[data-theme="dark"] .status.ready:before { box-shadow: 0 0 0 4px #1cb78930; }
