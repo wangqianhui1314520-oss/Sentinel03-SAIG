@@ -1,3 +1,48 @@
+
+# 天枢 · 03 倒地持续观察
+
+> 静态图片中的"疑似倒地 + 持续观察"提示系统：D-FINE 专项分 + RTMPose 姿态证据，纯本机离线。
+
+## 一、评委速览
+
+| 检查项 | 状态 | 说明 |
+| --- | --- | --- |
+| 📱 手机适配 | ✅ 达标 | `web/style.css` 响应式，窄屏可用 |
+| 🌗 白色 / 深色双主题 | ✅ 达标 | `web/theme.css` + `web/theme.js`，页头切换按钮，localStorage 记忆 |
+| 🐙 提交到 GitHub | ✅ 达标 | 即本仓库（公开） |
+| 🧾 代码管理 | ✅ 达标 | Git 历史完整，含交付截图与验收记录 |
+| 🤖 AI 模型声明 | ✅ 已写明 | 本地 ONNX：D-FINE Nano（倒地专项）、RTMPose-t（姿态）、YOLOX-S（行人）；未训练微调，无云端模型 |
+| 🖥️ 前后端分离 | ✅ 达标 | 前端 `web/` + 后端 `app/`（`server.py` JSON 接口） |
+| 🗄️ 数据库 | ✅ 达标 | 复核后才写入本机 SQLite 数据库 |
+| 🎬 演示视频 | ⚠️ 无独立视频 | `docs/一页说明.pdf` + `docs/screens/` 5 张截图 + `现场验收.md`；本地可复现 |
+
+## 二、项目亮点
+
+- **两段式判定**：D-FINE 专项分 ≥50% 直接观察；30%–50% 需 RTMPose 平卧姿态证据；姿态解不出时用宽幅卧姿框兜底（宽高比 ≥1.25、长边 ≥40px）。
+- **"持续观察"**：`motion.py` 按时序累计，橙色待复核 / 黄色观察中，避免单帧误报。
+- **只提示、人复核**：人工选择结论后才把截图和记录写入本机数据库。
+- **诚实披露失败案例**：`README` 记录 4 张正例只有 1 张报警的实测及原因。
+- 纯静态图片、CPU 离线、无需摄像头。
+
+## 三、文件清单与说明
+
+| 文件 / 目录 | 说明 |
+| --- | --- |
+| `README.md` | 本文件 + 原说明 |
+| `edition.json` | 版本/赛题元数据 |
+| `start.py` / `start.cmd` / `一键启动.bat` | 启动入口 |
+| `requirements.txt` | Python 依赖 |
+| `app/` | 后端 11 个模块：`server.py`（服务）、`service.py`（编排）、`detector.py`（检测）、`fall_detector.py`（倒地专项）、`pose_local.py`（RTMPose 姿态）、`motion.py`（时序持续判定）、`vision.py`、`analysis.py`、`reviews.py`（复核入库）、`validation.py`、`__init__.py` |
+| `web/` | 前端：`index.html`、`style.css`、`workbench.js`、`icons.svg`、`mono.woff2`、`theme.css` / `theme.js`（双主题）、`Tabler-LICENSE.txt` |
+| `models/` | 3 个本地 ONNX 权重：`dfine_fall_nano.onnx`、`rtmpose_t.onnx`、`yolox_s.onnx` |
+| `runtime/` | 便携 Windows Python 3.12 运行时（1070 个文件，免安装） |
+| `docs/` | `一页说明.pdf`、`现场验收.md`、`screens/` 5 张截图 |
+| `licenses/` | DFINE / MMPose / RTMPose / YOLOX 等模型与字体许可 |
+
+---
+
+<!-- ===== 以下为原 README 正文 ===== -->
+
 # 天枢 | 03 倒地持续观察
 
 用于 T01 单机评测。仅处理静态图片，不接入摄像头或视频。识别疑似倒地状态，不判断晕倒原因、健康状况或个人身份。系统只提示，结论由人复核。
